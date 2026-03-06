@@ -14,10 +14,13 @@ class ConfigGenerator
     {
         $server->load('clients');
 
+        $subnetParts = explode('/', $server->subnet);
+        $ipParts = explode('.', $subnetParts[0]);
+
         $lines = [
             '[Interface]',
             "PrivateKey = {$server->private_key}",
-            "Address = ".explode('/', $server->subnet)[0]."/".explode('/', $server->subnet)[1],
+            'Address = '.$ipParts[0].'.'.$ipParts[1].'.'.$ipParts[2].'.1'.'/'.$subnetParts[1],
             "ListenPort = {$server->listen_port}",
             '',
             '# Post-up/down iptables rules for NAT and forwarding',
