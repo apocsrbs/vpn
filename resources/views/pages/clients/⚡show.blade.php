@@ -16,11 +16,38 @@ new #[Title('Client')] class extends Component {
             ->orderBy('recorded_at')
             ->get();
 
-        return [
-            'labels' => $stats->map(fn ($s) => $s->recorded_at->format('H:i'))->toArray(),
-            'sent' => $stats->pluck('bytes_sent')->map(fn ($v) => round($v / 1024 / 1024, 3))->toArray(),
-            'received' => $stats->pluck('bytes_received')->map(fn ($v) => round($v / 1024 / 1024, 3))->toArray(),
-        ];
+        $labels = [];
+        $sent = [];
+        $received = [];
+
+        for ($i = 1; $i < $stats->count(); $i++) {
+            $current = $stats[$i];
+            $previous = $stats[$i - 1];
+            $seconds = max(1, $current->recorded_at->diffInSeconds($previous->recorded_at));
+
+            // Handle counter resets (WireGuard interface restart) with max(0, ...)
+            $sentBps = max(0, $current->bytes_sent - $previous->bytes_sent) * 8 / $seconds;
+            $receivedBps = max(0, $current->bytes_received - $previous->bytes_received) * 8 / $seconds;
+
+            $labels[] = $current->recorded_at->format('H:i');
+            $sent[] = round($sentBps, 2);
+            $received[] = round($receivedBps, 2);
+        }
+
+        return compact('labels', 'sent', 'received');
+    }
+
+    public function formatBytes(int $bytes): string
+    {
+        if ($bytes >= 1024 ** 3) {
+            return number_format($bytes / 1024 ** 3, 2) . ' GB';
+        } elseif ($bytes >= 1024 ** 2) {
+            return number_format($bytes / 1024 ** 2, 2) . ' MB';
+        } elseif ($bytes >= 1024) {
+            return number_format($bytes / 1024, 1) . ' KB';
+        }
+
+        return $bytes . ' B';
     }
 
     public function getLatestStatProperty(): ?ClientStat
@@ -58,15 +85,15 @@ new #[Title('Client')] class extends Component {
                 </div>
             </div>
             <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-sm text-zinc-500">Bytes Sent</flux:text>
+                <flux:text class="text-sm text-zinc-500">Total Sent</flux:text>
                 <div class="mt-1 text-lg font-semibold text-zinc-900 dark:text-white">
-                    {{ number_format(($this->latestStat?->bytes_sent ?? 0) / 1024 / 1024, 2) }} MB
+                    {{ $this->formatBytes($this->latestStat?->bytes_sent ?? 0) }}
                 </div>
             </div>
             <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-sm text-zinc-500">Bytes Received</flux:text>
+                <flux:text class="text-sm text-zinc-500">Total Received</flux:text>
                 <div class="mt-1 text-lg font-semibold text-zinc-900 dark:text-white">
-                    {{ number_format(($this->latestStat?->bytes_received ?? 0) / 1024 / 1024, 2) }} MB
+                    {{ $this->formatBytes($this->latestStat?->bytes_received ?? 0) }}
                 </div>
             </div>
             <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
@@ -77,28 +104,57 @@ new #[Title('Client')] class extends Component {
             </div>
         </div>
 
-        {{-- Bandwidth Chart --}}
+        {{-- Throughput Chart --}}
         <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:heading size="sm" class="mb-4">Bandwidth (last 60 min)</flux:heading>
+            <flux:heading size="sm" class="mb-4">Throughput (last 60 min)</flux:heading>
             <div
                 x-data="{
                     chart: null,
                     data: @js($this->bandwidthChartData),
                     init() { this.renderChart(); },
+                    formatBps(bps) {
+                        if (bps >= 1e6) return (bps / 1e6).toFixed(2) + ' Mbps';
+                        if (bps >= 1e3) return (bps / 1e3).toFixed(1) + ' Kbps';
+                        return bps.toFixed(0) + ' bps';
+                    },
                     renderChart() {
                         const canvas = this.$refs.canvas;
                         const existing = Chart.getChart(canvas);
                         if (existing) existing.destroy();
+                        const self = this;
                         this.chart = new Chart(canvas, {
                             type: 'line',
                             data: {
                                 labels: this.data.labels,
                                 datasets: [
-                                    { label: 'Sent (MB)', data: this.data.sent, borderColor: 'rgb(99,102,241)', backgroundColor: 'rgba(99,102,241,0.1)', fill: true, tension: 0.4 },
-                                    { label: 'Received (MB)', data: this.data.received, borderColor: 'rgb(34,197,94)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, tension: 0.4 }
+                                    { label: 'Upload', data: this.data.sent, borderColor: 'rgb(99,102,241)', backgroundColor: 'rgba(99,102,241,0.1)', fill: true, tension: 0.4, pointRadius: 3 },
+                                    { label: 'Download', data: this.data.received, borderColor: 'rgb(34,197,94)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, tension: 0.4, pointRadius: 3 }
                                 ]
                             },
-                            options: { responsive: true, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: { position: 'top' },
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(ctx) {
+                                                return ctx.dataset.label + ': ' + self.formatBps(ctx.raw);
+                                            }
+                                        }
+                                    }
+                                },
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: {
+                                            callback: function(value) {
+                                                return self.formatBps(value);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         });
                     }
                 }"

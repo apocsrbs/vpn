@@ -32,22 +32,35 @@ new #[Title('Dashboard')] class extends Component {
 
     public function getBandwidthChartDataProperty(): array
     {
-        $stats = ClientStat::query()
+        $byClient = ClientStat::query()
             ->where('recorded_at', '>=', now()->subHour())
+            ->orderBy('client_id')
+            ->orderBy('recorded_at')
             ->get()
-            ->groupBy(fn ($s) => $s->recorded_at->format('H:i'))
-            ->map(fn ($group, $label) => [
-                'label' => $label,
-                'sent' => $group->sum('bytes_sent'),
-                'received' => $group->sum('bytes_received'),
-            ])
-            ->sortKeys()
-            ->values();
+            ->groupBy('client_id');
+
+        $throughputByMinute = [];
+
+        foreach ($byClient as $clientStats) {
+            for ($i = 1; $i < $clientStats->count(); $i++) {
+                $current = $clientStats[$i];
+                $previous = $clientStats[$i - 1];
+                $seconds = max(1, $current->recorded_at->diffInSeconds($previous->recorded_at));
+                $label = $current->recorded_at->format('H:i');
+
+                $throughputByMinute[$label]['sent'] = ($throughputByMinute[$label]['sent'] ?? 0)
+                    + max(0, $current->bytes_sent - $previous->bytes_sent) * 8 / $seconds;
+                $throughputByMinute[$label]['received'] = ($throughputByMinute[$label]['received'] ?? 0)
+                    + max(0, $current->bytes_received - $previous->bytes_received) * 8 / $seconds;
+            }
+        }
+
+        ksort($throughputByMinute);
 
         return [
-            'labels' => $stats->pluck('label')->toArray(),
-            'sent' => $stats->pluck('sent')->map(fn ($v) => round($v / 1024 / 1024, 2))->toArray(),
-            'received' => $stats->pluck('received')->map(fn ($v) => round($v / 1024 / 1024, 2))->toArray(),
+            'labels' => array_keys($throughputByMinute),
+            'sent' => array_values(array_map(fn ($v) => round($v['sent'], 2), $throughputByMinute)),
+            'received' => array_values(array_map(fn ($v) => round($v['received'], 2), $throughputByMinute)),
         ];
     }
 
@@ -98,9 +111,9 @@ new #[Title('Dashboard')] class extends Component {
             </div>
         </div>
 
-        {{-- Bandwidth Chart --}}
+        {{-- Throughput Chart --}}
         <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:heading size="sm" class="mb-4">Bandwidth (last 60 min)</flux:heading>
+            <flux:heading size="sm" class="mb-4">Throughput (last 60 min)</flux:heading>
             <div
                 x-data="{
                     chart: null,
@@ -113,37 +126,48 @@ new #[Title('Dashboard')] class extends Component {
                             this.renderChart();
                         });
                     },
+                    formatBps(bps) {
+                        if (bps >= 1e6) return (bps / 1e6).toFixed(2) + ' Mbps';
+                        if (bps >= 1e3) return (bps / 1e3).toFixed(1) + ' Kbps';
+                        return bps.toFixed(0) + ' bps';
+                    },
                     renderChart() {
                         const canvas = this.$refs.canvas;
                         const existing = Chart.getChart(canvas);
                         if (existing) existing.destroy();
+                        const self = this;
                         this.chart = new Chart(canvas, {
                             type: 'line',
                             data: {
                                 labels: this.data.labels,
                                 datasets: [
-                                    {
-                                        label: 'Sent (MB)',
-                                        data: this.data.sent,
-                                        borderColor: 'rgb(99, 102, 241)',
-                                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                                        fill: true,
-                                        tension: 0.4,
-                                    },
-                                    {
-                                        label: 'Received (MB)',
-                                        data: this.data.received,
-                                        borderColor: 'rgb(34, 197, 94)',
-                                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                                        fill: true,
-                                        tension: 0.4,
-                                    }
+                                    { label: 'Upload', data: this.data.sent, borderColor: 'rgb(99,102,241)', backgroundColor: 'rgba(99,102,241,0.1)', fill: true, tension: 0.4, pointRadius: 3 },
+                                    { label: 'Download', data: this.data.received, borderColor: 'rgb(34,197,94)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, tension: 0.4, pointRadius: 3 }
                                 ]
                             },
                             options: {
                                 responsive: true,
-                                plugins: { legend: { position: 'top' } },
-                                scales: { y: { beginAtZero: true } }
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    legend: { position: 'top' },
+                                    tooltip: {
+                                        callbacks: {
+                                            label: function(ctx) {
+                                                return ctx.dataset.label + ': ' + self.formatBps(ctx.raw);
+                                            }
+                                        }
+                                    }
+                                },
+                                scales: {
+                                    y: {
+                                        beginAtZero: true,
+                                        ticks: {
+                                            callback: function(value) {
+                                                return self.formatBps(value);
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         });
                     }
