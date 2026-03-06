@@ -1,0 +1,207 @@
+<?php
+
+use App\Models\Client;
+use App\Models\ClientStat;
+use App\Models\Server;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+new #[Title('Dashboard')] class extends Component {
+    public function getStatsProperty(): array
+    {
+        $totalClients = Client::query()->count();
+        $onlineClients = Client::query()
+            ->whereNotNull('last_handshake_at')
+            ->where('last_handshake_at', '>=', now()->subMinutes(3))
+            ->count();
+
+        $totalServers = Server::query()->where('is_active', true)->count();
+
+        $bytesToday = ClientStat::query()
+            ->where('recorded_at', '>=', now()->startOfDay())
+            ->selectRaw('SUM(bytes_sent) + SUM(bytes_received) as total')
+            ->value('total') ?? 0;
+
+        return [
+            'total_clients' => $totalClients,
+            'online_clients' => $onlineClients,
+            'total_servers' => $totalServers,
+            'bytes_today' => $bytesToday,
+        ];
+    }
+
+    public function getBandwidthChartDataProperty(): array
+    {
+        $stats = ClientStat::query()
+            ->where('recorded_at', '>=', now()->subHour())
+            ->get()
+            ->groupBy(fn ($s) => $s->recorded_at->format('H:i'))
+            ->map(fn ($group, $label) => [
+                'label' => $label,
+                'sent' => $group->sum('bytes_sent'),
+                'received' => $group->sum('bytes_received'),
+            ])
+            ->sortKeys()
+            ->values();
+
+        return [
+            'labels' => $stats->pluck('label')->toArray(),
+            'sent' => $stats->pluck('sent')->map(fn ($v) => round($v / 1024 / 1024, 2))->toArray(),
+            'received' => $stats->pluck('received')->map(fn ($v) => round($v / 1024 / 1024, 2))->toArray(),
+        ];
+    }
+
+    public function getServersProperty()
+    {
+        return Server::query()
+            ->withCount('clients')
+            ->where('is_active', true)
+            ->get();
+    }
+
+    public function getRecentClientsProperty()
+    {
+        return Client::query()
+            ->with('server')
+            ->whereNotNull('last_handshake_at')
+            ->orderByDesc('last_handshake_at')
+            ->limit(10)
+            ->get();
+    }
+};
+?>
+
+<div class="flex h-full w-full flex-1 flex-col gap-6 p-6" wire:poll.60s>
+
+        {{-- Stats Cards --}}
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+                <flux:text class="text-sm text-zinc-500">Online Clients</flux:text>
+                <div class="mt-1 flex items-end gap-2">
+                    <span class="text-3xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['online_clients'] }}</span>
+                    <span class="mb-0.5 text-sm text-zinc-400">/ {{ $this->stats['total_clients'] }}</span>
+                </div>
+            </div>
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+                <flux:text class="text-sm text-zinc-500">Active Servers</flux:text>
+                <div class="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['total_servers'] }}</div>
+            </div>
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+                <flux:text class="text-sm text-zinc-500">Data Today</flux:text>
+                <div class="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">
+                    {{ number_format($this->stats['bytes_today'] / 1024 / 1024, 1) }} MB
+                </div>
+            </div>
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+                <flux:text class="text-sm text-zinc-500">Total Clients</flux:text>
+                <div class="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['total_clients'] }}</div>
+            </div>
+        </div>
+
+        {{-- Bandwidth Chart --}}
+        <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+            <flux:heading size="sm" class="mb-4">Bandwidth (last 60 min)</flux:heading>
+            <div
+                x-data="{
+                    chart: null,
+                    data: @js($this->bandwidthChartData),
+                    init() {
+                        this.renderChart();
+                        this.$wire.on('bandwidth-updated', (data) => {
+                            this.data = data;
+                            this.chart.destroy();
+                            this.renderChart();
+                        });
+                    },
+                    renderChart() {
+                        const canvas = this.$refs.canvas;
+                        const existing = Chart.getChart(canvas);
+                        if (existing) existing.destroy();
+                        this.chart = new Chart(canvas, {
+                            type: 'line',
+                            data: {
+                                labels: this.data.labels,
+                                datasets: [
+                                    {
+                                        label: 'Sent (MB)',
+                                        data: this.data.sent,
+                                        borderColor: 'rgb(99, 102, 241)',
+                                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                        fill: true,
+                                        tension: 0.4,
+                                    },
+                                    {
+                                        label: 'Received (MB)',
+                                        data: this.data.received,
+                                        borderColor: 'rgb(34, 197, 94)',
+                                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                                        fill: true,
+                                        tension: 0.4,
+                                    }
+                                ]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: { legend: { position: 'top' } },
+                                scales: { y: { beginAtZero: true } }
+                            }
+                        });
+                    }
+                }"
+                class="h-64"
+            >
+                <canvas x-ref="canvas" class="h-full w-full"></canvas>
+            </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+            {{-- Servers --}}
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="mb-4 flex items-center justify-between">
+                    <flux:heading size="sm">Servers</flux:heading>
+                    <flux:button href="{{ route('servers.index') }}" size="sm" variant="ghost" wire:navigate>View all</flux:button>
+                </div>
+                <div class="space-y-2">
+                    @forelse($this->servers as $server)
+                        <div class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                            <div class="flex items-center gap-3">
+                                <div class="size-2 rounded-full {{ $server->is_active ? 'bg-green-500' : 'bg-zinc-400' }}"></div>
+                                <div>
+                                    <flux:text class="font-medium">{{ $server->name }}</flux:text>
+                                    <flux:text class="text-xs text-zinc-400">{{ $server->endpoint }}</flux:text>
+                                </div>
+                            </div>
+                            <flux:badge color="zinc" size="sm">{{ $server->clients_count }} clients</flux:badge>
+                        </div>
+                    @empty
+                        <flux:text class="text-zinc-400">No servers configured.</flux:text>
+                    @endforelse
+                </div>
+            </div>
+
+            {{-- Recent Clients --}}
+            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="mb-4 flex items-center justify-between">
+                    <flux:heading size="sm">Recent Activity</flux:heading>
+                    <flux:button href="{{ route('clients.index') }}" size="sm" variant="ghost" wire:navigate>View all</flux:button>
+                </div>
+                <div class="space-y-2">
+                    @forelse($this->recentClients as $client)
+                        <div class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                            <div class="flex items-center gap-3">
+                                <div class="size-2 rounded-full {{ $client->isOnline() ? 'bg-green-500' : 'bg-zinc-400' }}"></div>
+                                <div>
+                                    <flux:text class="font-medium">{{ $client->name }}</flux:text>
+                                    <flux:text class="text-xs text-zinc-400">{{ $client->ip_address }} · {{ $client->server->name }}</flux:text>
+                                </div>
+                            </div>
+                            <flux:text class="text-xs text-zinc-400">{{ $client->last_handshake_at?->diffForHumans() }}</flux:text>
+                        </div>
+                    @empty
+                        <flux:text class="text-zinc-400">No recent activity.</flux:text>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
