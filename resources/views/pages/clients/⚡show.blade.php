@@ -26,8 +26,8 @@ new #[Title('Client')] class extends Component {
             $seconds = max(1, $current->recorded_at->diffInSeconds($previous->recorded_at));
 
             // Handle counter resets (WireGuard interface restart) with max(0, ...)
-            $sentBps = max(0, $current->bytes_sent - $previous->bytes_sent) * 8 / $seconds;
-            $receivedBps = max(0, $current->bytes_received - $previous->bytes_received) * 8 / $seconds;
+            $sentBps = max(0, $current->bytes_sent - $previous->bytes_sent) / $seconds;
+            $receivedBps = max(0, $current->bytes_received - $previous->bytes_received) / $seconds;
 
             $labels[] = $current->recorded_at->format('H:i');
             $sent[] = round($sentBps, 2);

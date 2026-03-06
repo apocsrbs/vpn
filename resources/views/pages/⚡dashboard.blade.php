@@ -49,9 +49,9 @@ new #[Title('Dashboard')] class extends Component {
                 $label = $current->recorded_at->format('H:i');
 
                 $throughputByMinute[$label]['sent'] = ($throughputByMinute[$label]['sent'] ?? 0)
-                    + max(0, $current->bytes_sent - $previous->bytes_sent) * 8 / $seconds;
+                    + max(0, $current->bytes_sent - $previous->bytes_sent) / $seconds;
                 $throughputByMinute[$label]['received'] = ($throughputByMinute[$label]['received'] ?? 0)
-                    + max(0, $current->bytes_received - $previous->bytes_received) * 8 / $seconds;
+                    + max(0, $current->bytes_received - $previous->bytes_received) / $seconds;
             }
         }
 
