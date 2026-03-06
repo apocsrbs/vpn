@@ -11,9 +11,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::dropIfExists('ips');
-        Schema::dropIfExists('clients');
-
         Schema::create('clients', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('server_id')->constrained()->cascadeOnDelete();
