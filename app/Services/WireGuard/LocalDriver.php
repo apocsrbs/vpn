@@ -112,27 +112,32 @@ class LocalDriver implements ServerDriverInterface
     public function syncConfig(string $interface): void
     {
         $path = $this->getConfigPath($interface);
-        $tmp = "/tmp/{$interface}.strip.conf";
+        $tmp = storage_path("app/wireguard/{$interface}.strip.conf");
 
-        $result = $this->run(
-            'sudo bash -lc '.escapeshellarg(
-                'wg-quick strip '.escapeshellarg($path).
-                ' > '.escapeshellarg($tmp).
-                ' && wg syncconf '.escapeshellarg($interface).' '.escapeshellarg($tmp).
-                ' && rm -f '.escapeshellarg($tmp)
-            )
-        );
+        $strip = $this->run('sudo wg-quick strip ' . escapeshellarg($path));
 
-        if ($result['exit_code'] !== 0) {
-            $result = $this->run(
-                'sudo bash -lc '.escapeshellarg(
-                    'wg-quick down '.escapeshellarg($interface).' 2>/dev/null; wg-quick up '.escapeshellarg($interface)
-                )
+        if ($strip['exit_code'] === 0) {
+            file_put_contents($tmp, $strip['output']);
+            chmod($tmp, 0600);
+
+            $sync = $this->run(
+                'sudo wg syncconf ' . escapeshellarg($interface) . ' ' . escapeshellarg($tmp)
             );
 
-            if ($result['exit_code'] !== 0) {
-                throw new RuntimeException("Failed to sync WireGuard config: {$result['output']}");
+            @unlink($tmp);
+
+            if ($sync['exit_code'] === 0) {
+                return;
             }
+        }
+
+        @unlink($tmp);
+
+        $this->run('sudo wg-quick down ' . escapeshellarg($interface));
+        $up = $this->run('sudo wg-quick up ' . escapeshellarg($interface));
+
+        if ($up['exit_code'] !== 0) {
+            throw new RuntimeException("Failed to sync WireGuard config: {$up['output']}");
         }
     }
 
