@@ -23,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \URL::forceScheme(config('app.url_scheme', 'https'));
         $this->configureDefaults();
     }
 

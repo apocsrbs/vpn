@@ -53,6 +53,7 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'url_scheme' => env('APP_URL_SCHEME', 'https'),
 
     /*
     |--------------------------------------------------------------------------
