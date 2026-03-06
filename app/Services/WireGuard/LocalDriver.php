@@ -24,7 +24,7 @@ class LocalDriver implements ServerDriverInterface
      */
     public function getPeerStats(string $interface): array
     {
-        $result = $this->run("wg show {$interface} dump");
+        $result = $this->run("sudo wg show {$interface} dump");
 
         if ($result['exit_code'] !== 0) {
             return [];
@@ -62,7 +62,7 @@ class LocalDriver implements ServerDriverInterface
     public function writeConfig(string $interface, string $content): void
     {
         $path = "/etc/wireguard/{$interface}.conf";
-        $result = $this->run("echo ".escapeshellarg($content)." | sudo tee {$path} > /dev/null");
+        $result = $this->run("sudo echo ".escapeshellarg($content)." | sudo tee {$path} > /dev/null");
 
         if ($result['exit_code'] !== 0) {
             throw new RuntimeException("Failed to write WireGuard config: {$result['output']}");
@@ -95,7 +95,7 @@ class LocalDriver implements ServerDriverInterface
 
     public function derivePublicKey(string $privateKey): string
     {
-        $result = $this->run('echo '.escapeshellarg($privateKey).' | wg pubkey');
+        $result = $this->run('sudo echo '.escapeshellarg($privateKey).' | sudo wg pubkey');
 
         if ($result['exit_code'] !== 0 || blank($result['output'])) {
             throw new RuntimeException('Failed to derive WireGuard public key.');
@@ -106,7 +106,7 @@ class LocalDriver implements ServerDriverInterface
 
     public function generatePresharedKey(): string
     {
-        $result = $this->run('wg genpsk');
+        $result = $this->run('sudo wg genpsk');
 
         if ($result['exit_code'] !== 0 || blank($result['output'])) {
             throw new RuntimeException('Failed to generate WireGuard pre-shared key.');
