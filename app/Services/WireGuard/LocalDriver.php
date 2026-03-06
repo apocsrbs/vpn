@@ -3,6 +3,7 @@
 namespace App\Services\WireGuard;
 
 use App\Services\WireGuard\Contracts\ServerDriverInterface;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class LocalDriver implements ServerDriverInterface
@@ -12,6 +13,10 @@ class LocalDriver implements ServerDriverInterface
         $output = [];
         $exitCode = 0;
         exec($command.' 2>&1', $output, $exitCode);
+
+        Log::info("Running wireguard {$command}");
+        Log::info('Output', $output);
+        Log::info("Exit Code: {$exitCode}");
 
         return [
             'output' => implode("\n", $output),

@@ -4,6 +4,7 @@ namespace App\Services\WireGuard;
 
 use App\Models\Server;
 use App\Services\WireGuard\Contracts\ServerDriverInterface;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class SshDriver implements ServerDriverInterface
@@ -33,6 +34,10 @@ class SshDriver implements ServerDriverInterface
         $output = [];
         $exitCode = 0;
         exec($sshCommand, $output, $exitCode);
+
+        Log::info("Running wireguard {$command}");
+        Log::info('Output', $output);
+        Log::info("Exit Code: {$exitCode}");
 
         return [
             'output' => implode("\n", $output),
