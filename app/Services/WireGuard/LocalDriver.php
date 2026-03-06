@@ -15,7 +15,7 @@ class LocalDriver implements ServerDriverInterface
         $output = [];
         $exitCode = 0;
 
-        exec($command . ' 2>&1', $output, $exitCode);
+        exec($command.' 2>&1', $output, $exitCode);
 
         Log::info('Wireguard output', ['lines' => $output]);
         Log::info("Wireguard exit code: {$exitCode}");
@@ -47,7 +47,7 @@ class LocalDriver implements ServerDriverInterface
     {
         $this->assertValidInterface($interface);
 
-        $result = $this->run('sudo wg show ' . escapeshellarg($interface) . ' dump');
+        $result = $this->run('sudo wg show '.escapeshellarg($interface).' dump');
 
         if ($result['exit_code'] !== 0) {
             return [];
@@ -97,8 +97,8 @@ class LocalDriver implements ServerDriverInterface
         chmod($tmpPath, 0600);
 
         $result = $this->run(
-            'sudo install -m 600 -o root -g root ' .
-            escapeshellarg($tmpPath) . ' ' .
+            'sudo install -m 600 -o root -g root '.
+            escapeshellarg($tmpPath).' '.
             escapeshellarg($path)
         );
 
@@ -112,25 +112,26 @@ class LocalDriver implements ServerDriverInterface
     public function syncConfig(string $interface): void
     {
         $path = $this->getConfigPath($interface);
+        $tmp = "/tmp/{$interface}.strip.conf";
 
-        // Use bash explicitly because process substitution requires bash.
         $result = $this->run(
-            'bash -lc ' . escapeshellarg(
-                'sudo wg syncconf ' . escapeshellarg($interface) .
-                ' <(sudo wg-quick strip ' . escapeshellarg($path) . ')'
+            'sudo bash -lc '.escapeshellarg(
+                'wg-quick strip '.escapeshellarg($path).
+                ' > '.escapeshellarg($tmp).
+                ' && wg syncconf '.escapeshellarg($interface).' '.escapeshellarg($tmp).
+                ' && rm -f '.escapeshellarg($tmp)
             )
         );
 
         if ($result['exit_code'] !== 0) {
-            $fallback = $this->run(
-                'bash -lc ' . escapeshellarg(
-                    'sudo wg-quick down ' . escapeshellarg($interface) . ' 2>/dev/null; ' .
-                    'sudo wg-quick up ' . escapeshellarg($interface)
+            $result = $this->run(
+                'sudo bash -lc '.escapeshellarg(
+                    'wg-quick down '.escapeshellarg($interface).' 2>/dev/null; wg-quick up '.escapeshellarg($interface)
                 )
             );
 
-            if ($fallback['exit_code'] !== 0) {
-                throw new RuntimeException("Failed to sync WireGuard config: {$fallback['output']}");
+            if ($result['exit_code'] !== 0) {
+                throw new RuntimeException("Failed to sync WireGuard config: {$result['output']}");
             }
         }
     }
@@ -148,9 +149,9 @@ class LocalDriver implements ServerDriverInterface
 
     public function derivePublicKey(string $privateKey): string
     {
-        $command = 'bash -lc ' . escapeshellarg(
-                'printf %s ' . escapeshellarg($privateKey) . ' | wg pubkey'
-            );
+        $command = 'bash -lc '.escapeshellarg(
+            'printf %s '.escapeshellarg($privateKey).' | wg pubkey'
+        );
 
         $result = $this->run($command);
 
