@@ -60,10 +60,13 @@ class FirewallManager
 
     private function applyIsolatedRules(string $clientIp, string $subnet, string $iface): void
     {
-        // Drop traffic from this client to other VPN clients
-        $this->driver->run("sudo iptables -A FORWARD -i {$iface} -s {$clientIp} -d {$subnet} -j DROP");
-        // Drop traffic to this client from other VPN clients
-        $this->driver->run("sudo iptables -A FORWARD -i {$iface} -d {$clientIp} -s {$subnet} -j DROP");
+        // Block forwarding completely
+        $this->driver->run("sudo iptables -A FORWARD -s {$clientIp} -j DROP");
+        $this->driver->run("sudo iptables -A FORWARD -d {$clientIp} -j DROP");
+
+        // Block traffic entering via VPN interface
+        $this->driver->run("sudo iptables -A INPUT -i {$iface} -s {$clientIp} -j DROP");
+        $this->driver->run("sudo iptables -A OUTPUT -o {$iface} -d {$clientIp} -j DROP");
     }
 
     private function applyRule(\App\Models\FirewallRule $rule): void
