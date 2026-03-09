@@ -3,13 +3,18 @@
 use App\Models\Client;
 use App\Models\FirewallRule;
 use App\Models\Server;
+use App\Services\WireGuard\FirewallManager;
+use App\Services\WireGuard\WireGuardManager;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new #[Title('Firewall Rules')] class extends Component {
-    public bool $showModal = false;
     public ?int $editingRuleId = null;
     public ?int $deletingRuleId = null;
+
+    public bool $syncSuccess = false;
+    public bool $syncError = false;
+    public string $syncMessage = '';
 
     // Form fields
     public ?int $server_id = null;
@@ -30,7 +35,7 @@ new #[Title('Firewall Rules')] class extends Component {
     {
         $this->resetForm();
         $this->editingRuleId = null;
-        $this->showModal = true;
+        $this->modal('rule-form')->show();
     }
 
     public function openEdit(FirewallRule $rule): void
@@ -48,7 +53,7 @@ new #[Title('Firewall Rules')] class extends Component {
         $this->port = $rule->port ?? '';
         $this->priority = $rule->priority;
         $this->is_active = $rule->is_active;
-        $this->showModal = true;
+        $this->modal('rule-form')->show();
     }
 
     public function save(): void
@@ -82,14 +87,40 @@ new #[Title('Firewall Rules')] class extends Component {
             FirewallRule::create($data);
         }
 
-        $this->showModal = false;
+        $this->modal('rule-form')->close();
         $this->resetForm();
+    }
+
+    public function confirmDelete(int $ruleId): void
+    {
+        $this->deletingRuleId = $ruleId;
+        $this->modal('confirm-delete-rule')->show();
     }
 
     public function deleteRule(): void
     {
         FirewallRule::findOrFail($this->deletingRuleId)->delete();
         $this->deletingRuleId = null;
+        $this->modal('confirm-delete-rule')->close();
+    }
+
+    public function syncFirewall(WireGuardManager $manager): void
+    {
+        $this->syncSuccess = false;
+        $this->syncError = false;
+
+        $server = Server::findOrFail($this->filterServer);
+
+        try {
+            $driver = $manager->forServer($server);
+            (new FirewallManager($driver))->applyForServer($server);
+
+            $this->syncSuccess = true;
+            $this->syncMessage = "Firewall rules applied to {$server->name}.";
+        } catch (\Throwable $e) {
+            $this->syncError = true;
+            $this->syncMessage = $e->getMessage();
+        }
     }
 
     private function resetForm(): void
@@ -143,11 +174,31 @@ new #[Title('Firewall Rules')] class extends Component {
                         <flux:select.option value="{{ $server->id }}">{{ $server->name }}</flux:select.option>
                     @endforeach
                 </flux:select>
+                @if($filterServer)
+                    <flux:button wire:click="syncFirewall" wire:loading.attr="disabled" variant="filled" icon="arrow-path">
+                        <span wire:loading.remove wire:target="syncFirewall">Sync Firewall</span>
+                        <span wire:loading wire:target="syncFirewall">Syncing…</span>
+                    </flux:button>
+                @endif
                 <flux:button wire:click="openCreate" variant="primary" icon="plus">
                     Add Rule
                 </flux:button>
             </div>
         </div>
+
+        @if($syncSuccess)
+            <flux:callout variant="success" icon="check-circle">
+                <flux:callout.heading>Applied</flux:callout.heading>
+                <flux:callout.text>{{ $syncMessage }}</flux:callout.text>
+            </flux:callout>
+        @endif
+
+        @if($syncError)
+            <flux:callout variant="danger" icon="x-circle">
+                <flux:callout.heading>Sync Failed</flux:callout.heading>
+                <flux:callout.text>{{ $syncMessage }}</flux:callout.text>
+            </flux:callout>
+        @endif
 
         <flux:table>
             <flux:table.columns>
@@ -194,7 +245,7 @@ new #[Title('Firewall Rules')] class extends Component {
                             <div class="flex items-center gap-2">
                                 <flux:button wire:click="openEdit({{ $rule->id }})" size="sm" variant="ghost">Edit</flux:button>
                                 <flux:button
-                                    wire:click="$set('deletingRuleId', {{ $rule->id }})"
+                                    wire:click="confirmDelete({{ $rule->id }})"
                                     size="sm"
                                     variant="ghost"
                                     class="text-red-500"
@@ -213,7 +264,7 @@ new #[Title('Firewall Rules')] class extends Component {
         </flux:table>
 
         {{-- Create/Edit Modal --}}
-        <flux:modal name="rule-form" :show="$showModal" @close="$wire.set('showModal', false)">
+        <flux:modal name="rule-form">
             <div class="p-6 space-y-4">
                 <flux:heading size="lg">{{ $editingRuleId ? 'Edit Rule' : 'Add Rule' }}</flux:heading>
 
@@ -304,7 +355,9 @@ new #[Title('Firewall Rules')] class extends Component {
                     </div>
 
                     <div class="flex justify-end gap-3 pt-2">
-                        <flux:button type="button" wire:click="$set('showModal', false)" variant="ghost">Cancel</flux:button>
+                        <flux:modal.close>
+                            <flux:button type="button" variant="ghost">Cancel</flux:button>
+                        </flux:modal.close>
                         <flux:button type="submit" variant="primary">{{ $editingRuleId ? 'Update' : 'Add Rule' }}</flux:button>
                     </div>
                 </form>
@@ -312,12 +365,14 @@ new #[Title('Firewall Rules')] class extends Component {
         </flux:modal>
 
         {{-- Delete confirmation --}}
-        <flux:modal name="confirm-delete-rule" :show="$deletingRuleId !== null" @close="$wire.set('deletingRuleId', null)">
+        <flux:modal name="confirm-delete-rule">
             <div class="space-y-4 p-6">
                 <flux:heading size="lg">Delete Rule</flux:heading>
                 <flux:text>Are you sure you want to delete this firewall rule?</flux:text>
                 <div class="flex gap-3 justify-end">
-                    <flux:button wire:click="$set('deletingRuleId', null)" variant="ghost">Cancel</flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="ghost">Cancel</flux:button>
+                    </flux:modal.close>
                     <flux:button wire:click="deleteRule" variant="danger">Delete</flux:button>
                 </div>
             </div>

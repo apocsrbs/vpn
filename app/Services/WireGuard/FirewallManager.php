@@ -16,30 +16,35 @@ class FirewallManager
      */
     public function applyForServer(Server $server): void
     {
-        $server->load(['clients', 'firewallRules' => fn ($q) => $q->where('is_active', true)->orderBy('priority')]);
+        $server->load([
+            'clients' => fn ($q) => $q->where('is_active', true)->with([
+                'firewallRules' => fn ($q) => $q->where('is_active', true)->orderBy('priority'),
+            ]),
+            'firewallRules' => fn ($q) => $q->whereNull('client_id')->where('is_active', true)->orderBy('priority'),
+        ]);
 
         $iface = $server->wg_interface;
+        $subnet = $server->subnet;
 
-        // Flush existing VPN-related FORWARD rules
-        $this->driver->run("sudo iptables -F FORWARD 2>/dev/null || true");
+        // Flush existing managed rules
+        $this->driver->run('sudo iptables -F FORWARD 2>/dev/null || true');
 
         // Default FORWARD policy: accept (managed per-client)
         $this->driver->run('sudo iptables -P FORWARD ACCEPT');
 
-        foreach ($server->clients->where('is_active', true) as $client) {
-            $this->applyProfileRules($client, $iface);
+        foreach ($server->clients as $client) {
+            $this->applyProfileRules($client, $iface, $subnet);
         }
 
         // Apply custom server-wide rules (client_id = null)
-        foreach ($server->firewallRules->whereNull('client_id') as $rule) {
+        foreach ($server->firewallRules as $rule) {
             $this->applyRule($rule);
         }
     }
 
-    private function applyProfileRules(Client $client, string $iface): void
+    private function applyProfileRules(Client $client, string $iface, string $subnet): void
     {
         $ip = $client->ip_address;
-        $subnet = $client->server->subnet;
 
         match ($client->firewall_profile) {
             FirewallProfileEnum::Isolated => $this->applyIsolatedRules($ip, $subnet, $iface),
@@ -47,8 +52,8 @@ class FirewallManager
             FirewallProfileEnum::Management => null, // No additional restrictions
         };
 
-        // Apply client-specific custom rules
-        foreach ($client->firewallRules->where('is_active', true)->sortBy('priority') as $rule) {
+        // Apply client-specific custom rules (already eager loaded)
+        foreach ($client->firewallRules as $rule) {
             $this->applyRule($rule);
         }
     }
@@ -63,7 +68,13 @@ class FirewallManager
 
     private function applyRule(\App\Models\FirewallRule $rule): void
     {
-        $parts = ['sudo iptables -A FORWARD'];
+        $chain = match ($rule->direction) {
+            'in' => 'INPUT',
+            'out' => 'OUTPUT',
+            default => 'FORWARD',
+        };
+
+        $parts = ["sudo iptables -A {$chain}"];
 
         if ($rule->source) {
             $parts[] = "-s {$rule->source}";
