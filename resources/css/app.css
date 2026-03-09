@@ -23,21 +23,33 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
+    /* Brand: teal/emerald for a modern VPN/security feel */
+    --color-brand-50: #ecfdfa;
+    --color-brand-100: #d1faf5;
+    --color-brand-200: #a7f3eb;
+    --color-brand-300: #6ee7dc;
+    --color-brand-400: #34d3c2;
+    --color-brand-500: #14b8a6;
+    --color-brand-600: #0d9488;
+    --color-brand-700: #0f766e;
+    --color-brand-800: #115e59;
+    --color-brand-900: #134e4a;
+    --color-brand-950: #042f2e;
+
+    --color-accent: var(--color-brand-500);
+    --color-accent-content: var(--color-brand-600);
     --color-accent-foreground: var(--color-white);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: var(--color-brand-400);
+        --color-accent-content: var(--color-brand-500);
+        --color-accent-foreground: var(--color-brand-950);
     }
 }
 
 @layer base {
-
     *,
     ::after,
     ::before,
@@ -45,6 +57,34 @@
     ::file-selector-button {
         border-color: var(--color-gray-200, currentColor);
     }
+}
+
+/* App background: subtle gradient for depth */
+.app-canvas {
+    background: linear-gradient(165deg, var(--color-zinc-900) 0%, var(--color-zinc-950) 50%, #0c0f12 100%);
+}
+
+.app-canvas-light {
+    background: linear-gradient(165deg, var(--color-zinc-50) 0%, var(--color-zinc-100) 100%);
+}
+
+.dark .app-canvas-light {
+    background: transparent;
+}
+
+/* Card hover glow for dark mode */
+.card-elevated {
+    border-color: rgb(255 255 255 / 0.06);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}
+
+.card-elevated:hover {
+    border-color: rgb(20 184 166 / 0.25);
+    box-shadow: 0 4px 12px rgb(20 184 166 / 0.08);
+}
+
+.dark .card-elevated:hover {
+    border-color: rgb(52 211 194 / 0.2);
 }
 
 [data-flux-field]:not(ui-radio, ui-checkbox) {

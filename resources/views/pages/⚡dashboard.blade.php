@@ -88,32 +88,32 @@ new #[Title('Dashboard')] class extends Component {
 
         {{-- Stats Cards --}}
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-sm text-zinc-500">Online Clients</flux:text>
+            <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
+                <flux:text class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Online Clients</flux:text>
                 <div class="mt-1 flex items-end gap-2">
-                    <span class="text-3xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['online_clients'] }}</span>
+                    <span class="text-3xl font-bold tracking-tight text-brand-600 dark:text-brand-400">{{ $this->stats['online_clients'] }}</span>
                     <span class="mb-0.5 text-sm text-zinc-400">/ {{ $this->stats['total_clients'] }}</span>
                 </div>
             </div>
-            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-sm text-zinc-500">Active Servers</flux:text>
-                <div class="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['total_servers'] }}</div>
+            <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
+                <flux:text class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Active Servers</flux:text>
+                <div class="mt-1 text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">{{ $this->stats['total_servers'] }}</div>
             </div>
-            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-sm text-zinc-500">Data Today</flux:text>
-                <div class="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">
+            <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
+                <flux:text class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Data Today</flux:text>
+                <div class="mt-1 text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">
                     {{ number_format($this->stats['bytes_today'] / 1024 / 1024, 1) }} MB
                 </div>
             </div>
-            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-sm text-zinc-500">Total Clients</flux:text>
-                <div class="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['total_clients'] }}</div>
+            <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
+                <flux:text class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Total Clients</flux:text>
+                <div class="mt-1 text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">{{ $this->stats['total_clients'] }}</div>
             </div>
         </div>
 
         {{-- Throughput Chart --}}
-        <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
-            <flux:heading size="sm" class="mb-4">Throughput (last 60 min)</flux:heading>
+        <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
+            <flux:heading size="sm" class="mb-4 text-zinc-800 dark:text-zinc-100">Throughput (last 60 min)</flux:heading>
             <div
                 x-data="{
                     chart: null,
@@ -141,8 +141,8 @@ new #[Title('Dashboard')] class extends Component {
                             data: {
                                 labels: this.data.labels,
                                 datasets: [
-                                    { label: 'Upload', data: this.data.sent, borderColor: 'rgb(99,102,241)', backgroundColor: 'rgba(99,102,241,0.1)', fill: true, tension: 0.4, pointRadius: 3 },
-                                    { label: 'Download', data: this.data.received, borderColor: 'rgb(34,197,94)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, tension: 0.4, pointRadius: 3 }
+                                    { label: 'Upload', data: this.data.sent, borderColor: 'rgb(20,184,166)', backgroundColor: 'rgba(20,184,166,0.15)', fill: true, tension: 0.4, pointRadius: 3 },
+                                    { label: 'Download', data: this.data.received, borderColor: 'rgb(52,211,194)', backgroundColor: 'rgba(52,211,194,0.12)', fill: true, tension: 0.4, pointRadius: 3 }
                                 ]
                             },
                             options: {
@@ -180,16 +180,16 @@ new #[Title('Dashboard')] class extends Component {
 
         <div class="grid gap-4 lg:grid-cols-2">
             {{-- Servers --}}
-            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
                 <div class="mb-4 flex items-center justify-between">
                     <flux:heading size="sm">Servers</flux:heading>
                     <flux:button href="{{ route('servers.index') }}" size="sm" variant="ghost" wire:navigate>View all</flux:button>
                 </div>
                 <div class="space-y-2">
                     @forelse($this->servers as $server)
-                        <div class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                        <div class="flex items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/80">
                             <div class="flex items-center gap-3">
-                                <div class="size-2 rounded-full {{ $server->is_active ? 'bg-green-500' : 'bg-zinc-400' }}"></div>
+                                <div class="size-2 rounded-full {{ $server->is_active ? 'bg-brand-500' : 'bg-zinc-400' }}"></div>
                                 <div>
                                     <flux:text class="font-medium">{{ $server->name }}</flux:text>
                                     <flux:text class="text-xs text-zinc-400">{{ $server->endpoint }}</flux:text>
@@ -204,16 +204,16 @@ new #[Title('Dashboard')] class extends Component {
             </div>
 
             {{-- Recent Clients --}}
-            <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
+            <div class="card-elevated rounded-xl border border-zinc-200 bg-white p-5 transition-all dark:border-zinc-700/80 dark:bg-zinc-900/80 dark:bg-gradient-to-br dark:from-zinc-900/90 dark:to-zinc-900/50">
                 <div class="mb-4 flex items-center justify-between">
                     <flux:heading size="sm">Recent Activity</flux:heading>
                     <flux:button href="{{ route('clients.index') }}" size="sm" variant="ghost" wire:navigate>View all</flux:button>
                 </div>
                 <div class="space-y-2">
                     @forelse($this->recentClients as $client)
-                        <div class="flex items-center justify-between rounded-lg px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                        <div class="flex items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/80">
                             <div class="flex items-center gap-3">
-                                <div class="size-2 rounded-full {{ $client->isOnline() ? 'bg-green-500' : 'bg-zinc-400' }}"></div>
+                                <div class="size-2 rounded-full {{ $client->isOnline() ? 'bg-brand-500' : 'bg-zinc-400' }}"></div>
                                 <div>
                                     <flux:text class="font-medium">{{ $client->name }}</flux:text>
                                     <flux:text class="text-xs text-zinc-400">{{ $client->ip_address }} · {{ $client->server->name }}</flux:text>

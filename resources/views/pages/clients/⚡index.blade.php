@@ -99,7 +99,7 @@ new #[Title('Clients')] class extends Component {
                 @empty
                     <flux:table.row>
                         <flux:table.cell colspan="8" class="py-12 text-center text-zinc-400">
-                            No clients found. <a href="{{ route('clients.create') }}" wire:navigate class="text-indigo-500 hover:underline">Add your first client.</a>
+                            No clients found. <a href="{{ route('clients.create') }}" wire:navigate class="text-brand-600 hover:text-brand-500 dark:text-brand-400 dark:hover:text-brand-300 font-medium hover:underline">Add your first client.</a>
                         </flux:table.cell>
                     </flux:table.row>
                 @endforelse
